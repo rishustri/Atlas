@@ -1,0 +1,20 @@
+
+== nearest-only neighbour selection ==
+build: 1.6 s for 20000 vectors (dim 64)
+brute force: 0.625 ms/query
+ef | recall@10 | ms/query | speedup
+10 | 0.739 | 0.043 | 14.5x
+20 | 0.815 | 0.042 | 14.8x
+50 | 0.870 | 0.064 | 9.7x
+100 | 0.930 | 0.091 | 6.8x
+200 | 0.961 | 0.142 | 4.4x
+
+== diverse neighbour selection ==
+build: 1.5 s for 20000 vectors (dim 64)
+brute force: 0.500 ms/query
+ef | recall@10 | ms/query | speedup
+10 | 0.907 | 0.038 | 13.0x
+20 | 0.986 | 0.043 | 11.7x
+50 | 1.000 | 0.052 | 9.7x
+100 | 1.000 | 0.073 | 6.9x
+200 | 1.000 | 0.110 | 4.6x

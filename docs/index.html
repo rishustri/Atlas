@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas — a vector search engine from scratch</title>
+<style>
+:root{--paper:#f3ead6;--ink:#2b2118;--red:#8c2f1b;--faint:#b9a783}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif}
+main{max-width:760px;margin:24px auto;padding:36px 24px;border:3px double var(--ink)}
+h1{font-size:clamp(40px,10vw,72px);margin:0;text-align:center;letter-spacing:.2em;font-weight:400}
+.sub{text-align:center;font-style:italic;margin:0 0 32px}
+h2{font-variant:small-caps;letter-spacing:.08em;border-bottom:1px solid var(--ink);margin-top:40px;font-weight:400}
+canvas{width:100%;aspect-ratio:3/2;border:1px solid var(--ink);cursor:crosshair;display:block}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:4px 8px;border-bottom:1px solid var(--faint)}th{font-variant:small-caps;font-weight:400}
+label{display:block;margin:8px 0}a{color:var(--red)}
+</style></head><body><main>
+<h1>ATLAS</h1>
+<p class="sub">A chart of nearest neighbours, drawn and navigated from scratch in C++</p>
+
+<h2>I. The problem</h2>
+<p>Finding the closest items among many by checking each one is exact but slow. A navigable graph checks only a few: it walks from neighbour to neighbour towards the query.</p>
+
+<h2>II. Try a voyage</h2>
+<p>Click the chart to place a query. <span style="color:var(--red)">Red</span> marks the route and the five nearest ports found.</p>
+<canvas id="c" width="720" height="480" aria-label="Interactive graph search demo"></canvas>
+<label>Search width (ef): <input id="ef" type="range" min="5" max="60" value="10"> <b id="efv">10</b></label>
+<p id="out" aria-live="polite"></p>
+<p><small>This demo is a single-layer graph in the browser, simplified from the C++ index.</small></p>
+
+<h2>III. Soundings</h2>
+<p>20,000 synthetic clustered vectors, 64 dimensions, 200 queries, one machine. Timings will differ on yours.</p>
+<table><tr><th>ef</th><th>recall@10, nearest-only</th><th>recall@10, diverse</th></tr>
+<tr><td>10</td><td>73.9%</td><td>90.7%</td></tr><tr><td>20</td><td>81.5%</td><td>98.6%</td></tr>
+<tr><td>50</td><td>87.0%</td><td>100%</td></tr><tr><td>100</td><td>93.0%</td><td>100%</td></tr></table>
+<p>Choosing neighbours in <em>different directions</em>, not merely the closest, keeps distant clusters connected.</p>
+</main>
+<script>
+let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const d=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+const P=[];for(let c=0;c<9;c++){const x=80+rnd()*560,y=60+rnd()*360;for(let i=0;i<30;i++)P.push({x:x+(rnd()-.5)*130,y:y+(rnd()-.5)*110,n:new Set})}
+// build: link each new point to diverse near neighbours
+P.forEach((p,i)=>{const near=P.slice(0,i).map((q,j)=>j).sort((a,b)=>d(p,P[a])-d(p,P[b]));const ch=[];
+for(const j of near){if(ch.length>=6)break;if(ch.every(k=>d(P[j],P[k])>=d(p,P[j])))ch.push(j)}
+ch.forEach(j=>{p.n.add(j);P[j].n.add(i)})});
+const cv=document.getElementById('c'),g=cv.getContext('2d'),ef=document.getElementById('ef'),out=document.getElementById('out');
+let q={x:500,y:300};
+function search(q,w){const seen=new Set([0]),todo=[0],best=[0],path=[];
+while(todo.length){todo.sort((a,b)=>d(q,P[a])-d(q,P[b]));const c=todo.shift();
+if(best.length>=w&&d(q,P[c])>d(q,P[best[best.length-1]]))break;path.push(c);
+for(const n of P[c].n){if(seen.has(n))continue;seen.add(n);todo.push(n);best.push(n);best.sort((a,b)=>d(q,P[a])-d(q,P[b]));if(best.length>w)best.pop()}}
+return{top:best.slice(0,5),path,seen:seen.size}}
+function line(a,b){g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
+function dot(p,r,c){g.fillStyle=c;g.beginPath();g.arc(p.x,p.y,r,0,7);g.fill()}
+function draw(){const r=search(q,+ef.value);g.clearRect(0,0,720,480);
+g.lineWidth=.5;g.strokeStyle='#b9a783';P.forEach((p,i)=>p.n.forEach(j=>j>i&&line(p,P[j])));
+P.forEach(p=>dot(p,2.5,'#2b2118'));
+g.strokeStyle='#8c2f1b';g.lineWidth=2;for(let i=1;i<r.path.length;i++){const c=r.path[i],from=r.path.slice(0,i).find(a=>P[a].n.has(c));if(from!==undefined)line(P[from],P[c])}
+r.top.forEach(i=>dot(P[i],6,'#8c2f1b'));
+g.lineWidth=2;line({x:q.x-9,y:q.y-9},{x:q.x+9,y:q.y+9});line({x:q.x+9,y:q.y-9},{x:q.x-9,y:q.y+9});
+const exact=P.map((_,i)=>i).sort((a,b)=>d(q,P[a])-d(q,P[b])).slice(0,5),hit=r.top.filter(i=>exact.includes(i)).length;
+out.textContent=`Examined ${r.seen} of ${P.length} points and found ${hit} of the true 5 nearest.`}
+cv.onclick=e=>{const b=cv.getBoundingClientRect();q={x:(e.clientX-b.left)*720/b.width,y:(e.clientY-b.top)*480/b.height};draw()};
+ef.oninput=()=>{document.getElementById('efv').textContent=ef.value;draw()};
+draw();
+</script></body></html>
