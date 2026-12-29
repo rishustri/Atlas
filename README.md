@@ -35,6 +35,7 @@ Full output: \[docs/results.txt](docs/results.txt)
 
 
 \## Limitations
+Tested only on synthetic data so far
 
 No deletion, no persistence, inserts are not thread-safe, L2 distance only.
 
