@@ -15,6 +15,7 @@ benchmarked against exact search.
 \## Run
 
 ```
+Requires a C++ compiler
 
 g++ -O3 -std=c++17 src/bench.cpp -o bench
 
